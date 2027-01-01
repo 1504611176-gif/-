@@ -1,0 +1,47 @@
+workflows:
+  ios-ipa-build:
+    name: TankONiOS - build IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: latest
+
+    scripts:
+      - name: Build iOS app
+        script: |
+          set -euo pipefail
+          xcodebuild \
+            -project TankONiOS/TankONiOS.xcodeproj \
+            -scheme TankONiOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package app as IPA
+        script: |
+          set -euo pipefail
+          ROOT_DIR="$PWD"
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/TankONiOS.app"
+          STAGE_DIR="build/ipa-stage"
+          OUTPUT_DIR="build/ipa"
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: App not found at $APP_PATH"
+            exit 1
+          fi
+
+          rm -rf "$STAGE_DIR" "$OUTPUT_DIR"
+          mkdir -p "$STAGE_DIR/Payload" "$OUTPUT_DIR"
+          cp -R "$APP_PATH" "$STAGE_DIR/Payload/TankONiOS.app"
+          (cd "$STAGE_DIR" && /usr/bin/zip -qry "$ROOT_DIR/$OUTPUT_DIR/TankONiOS.ipa" Payload)
+
+          echo "IPA created: $OUTPUT_DIR/TankONiOS.ipa"
+          /usr/bin/unzip -l "$OUTPUT_DIR/TankONiOS.ipa" | head -30
+
+    artifacts:
+      - build/ipa/TankONiOS.ipa
+      - build/DerivedData/Build/Products/Release-iphoneos/TankONiOS.app
+      - $HOME/Library/Logs/DiagnosticReports/**
